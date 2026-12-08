@@ -10,6 +10,7 @@ The version of @suzuki-shunsuke/renovate-config-validator is the same as the ver
 
 ## :rocket: Recent Update
 
+- v2.5.0: Support the input `global` to validate configuration files as repository configuration (`--no-global`)
 - v2.4.0: Support the reusable workflow
 - v2.3.0: :zap: Much faster. Validation finishes in a few seconds instead of tens of seconds (19s → 6s in our CI) [#1224](https://github.com/suzuki-shunsuke/github-action-renovate-config-validator/pull/1224)
 - v2.2.0: JSONC configuration files such as renovate.jsonc are validated by default
@@ -37,6 +38,30 @@ The input was introduced from v1.0.0.
 Either `true` of `false`.
 If it's `true`, renovate-config-validator's --strict option is set.
 The default is `true`.
+
+### `global`
+
+required: false
+
+Either `true` or `false`.
+The default is `true`.
+If it's `false`, renovate-config-validator's `--no-global` option is set.
+
+renovate-config-validator validates configuration files passed as arguments as global self-hosted configuration by default.
+This action always passes configuration files as arguments, so they are validated as global configuration unless `global` is `false`.
+If you validate repository configuration or presets, set `global` to `false`.
+
+If the configuration has `env`, the environment variable names must be allowed by `allowedEnv`.
+You can set it via the environment variable `RENOVATE_ALLOWED_ENV`.
+
+```yaml
+- uses: suzuki-shunsuke/github-action-renovate-config-validator@v2.5.0
+  with:
+    config_file_path: default.json
+    global: "false"
+  env:
+    RENOVATE_ALLOWED_ENV: '["GO*"]'
+```
 
 ### `validator_version`
 

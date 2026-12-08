@@ -17,6 +17,12 @@ inputs:
     description: Either true of false. If it's true, renovate-config-validator's --strict option is set
     default: "true"
     required: false
+  global:
+    description: |
+      Either true or false. If it's false, renovate-config-validator's --no-global option is set,
+      so configuration files are validated as repository configuration instead of global self-hosted configuration.
+    default: "true"
+    required: false
   validator_version:
     description: |
       version of renovate-config-validator. By default, the latest version is used.
@@ -75,6 +81,13 @@ runs:
           exit 1
         fi
 
+        if [ "$GLOBAL" = "false" ]; then
+          opts="$opts --no-global"
+        elif [ "$GLOBAL" != "true" ]; then
+          echo '::error:: the input "global" must be "true" or "false"'
+          exit 1
+        fi
+
         # @suzuki-shunsuke/renovate-config-validator is renovate-config-validator bundled into a single file.
         # It's much faster to install than renovate.
         # https://github.com/suzuki-shunsuke/renovate-config-validator
@@ -114,3 +127,4 @@ runs:
         VALIDATOR_VERSION: ${{inputs.validator_version}}
         CONFIG_FILE_PATH: ${{inputs.config_file_path}}
         STRICT: ${{inputs.strict}}
+        GLOBAL: ${{inputs.global}}

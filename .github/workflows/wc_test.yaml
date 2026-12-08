@@ -34,6 +34,17 @@ jobs:
         uses: ./
         with:
           config_file_path: ${{ steps.files.outputs.files }}
+      - name: Test global false
+        uses: ./
+        with:
+          global: "false"
+      - name: Test global false with env
+        uses: ./
+        with:
+          config_file_path: tests/env.json
+          global: "false"
+        env:
+          RENOVATE_ALLOWED_ENV: '["GO*"]'
       - name: Test with npm_cache enabled
         uses: ./
         with:
