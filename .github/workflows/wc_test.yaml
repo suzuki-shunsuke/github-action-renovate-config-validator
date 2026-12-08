@@ -34,17 +34,53 @@ jobs:
         uses: ./
         with:
           config_file_path: ${{ steps.files.outputs.files }}
-      - name: Test global false
-        uses: ./
-        with:
-          global: "false"
-      - name: Test global false with env
+      - name: Test env with RENOVATE_ALLOWED_ENV
         uses: ./
         with:
           config_file_path: tests/env.json
-          global: "false"
         env:
           RENOVATE_ALLOWED_ENV: '["GO*"]'
+      - name: Test global configuration
+        uses: ./
+        with:
+          config_file_path: renovate.json
+          global_config_file_path: tests/global.json
+      - name: Test only global configuration (files in the default locations are validated too)
+        uses: ./
+        with:
+          global_config_file_path: tests/global.json
+      - name: Test whitespace-only inputs are treated as empty
+        uses: ./
+        with:
+          config_file_path: " "
+          global_config_file_path: " "
+      - name: Test global configuration is invalid as repository configuration
+        id: invalid-repo
+        continue-on-error: true
+        uses: ./
+        with:
+          config_file_path: tests/global.json
+      - name: Test global configuration runs even if repository configuration is invalid
+        id: invalid-repo-and-global
+        continue-on-error: true
+        uses: ./
+        with:
+          config_file_path: tests/global.json
+          global_config_file_path: tests/global.json
+      - name: Check the expected failures
+        run: |
+          set -euo pipefail
+          if [ "$INVALID_REPO" != failure ]; then
+            echo "::error::the step invalid-repo must fail but the outcome is $INVALID_REPO"
+            exit 1
+          fi
+          if [ "$INVALID_REPO_AND_GLOBAL" != failure ]; then
+            echo "::error::the step invalid-repo-and-global must fail but the outcome is $INVALID_REPO_AND_GLOBAL"
+            exit 1
+          fi
+        env:
+          INVALID_REPO: ${{ steps.invalid-repo.outcome }}
+          INVALID_REPO_AND_GLOBAL: ${{ steps.invalid-repo-and-global.outcome }}
       - name: Test with npm_cache enabled
         uses: ./
         with:
@@ -60,3 +96,8 @@ jobs:
 
   test-workflow:
     uses: $/.github/workflows/renovate-config-validator.yaml
+
+  test-workflow-global:
+    uses: $/.github/workflows/renovate-config-validator.yaml
+    with:
+      global_config_file_path: tests/global.json

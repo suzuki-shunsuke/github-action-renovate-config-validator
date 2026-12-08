@@ -17,12 +17,6 @@ inputs:
     description: Either true of false. If it's true, renovate-config-validator's --strict option is set
     default: "true"
     required: false
-  global:
-    description: |
-      Either true or false. If it's false, renovate-config-validator's --no-global option is set,
-      so configuration files are validated as repository configuration instead of global self-hosted configuration.
-    default: "true"
-    required: false
   validator_version:
     description: |
       version of renovate-config-validator. By default, the latest version is used.
@@ -30,7 +24,8 @@ inputs:
     required: false
   config_file_path:
     description: |
-      Renovate Configuration file
+      Renovate repository configuration files.
+      They are validated as repository configuration (renovate-config-validator's --no-global option is set).
       By default, the following files are validated.
 
       - .github/renovate.json
@@ -48,6 +43,14 @@ inputs:
       - .renovaterc
 
       You can specify multiple files by multiple lines.
+    required: false
+  global_config_file_path:
+    description: |
+      Renovate global self-hosted configuration files such as config.js.
+      They are validated as global configuration.
+      You can specify multiple files by multiple lines.
+      This input doesn't change how config_file_path is handled.
+      If config_file_path isn't set, files in the default locations are still validated as repository configuration.
     required: false
   npm_cache:
     description: |
@@ -81,13 +84,6 @@ runs:
           exit 1
         fi
 
-        if [ "$GLOBAL" = "false" ]; then
-          opts="$opts --no-global"
-        elif [ "$GLOBAL" != "true" ]; then
-          echo '::error:: the input "global" must be "true" or "false"'
-          exit 1
-        fi
-
         # @suzuki-shunsuke/renovate-config-validator is renovate-config-validator bundled into a single file.
         # It's much faster to install than renovate.
         # https://github.com/suzuki-shunsuke/renovate-config-validator
@@ -100,31 +96,48 @@ runs:
           version_cmd="renovate --version"
         fi
 
-        if [ -n "$CONFIG_FILE_PATH" ]; then
-          files=$(echo "$CONFIG_FILE_PATH" | tr '\n' ' ')
-          echo "===> npx --yes --package \"$pkg\" -c \"renovate-config-validator $opts $files\"" >&2
-          npx --yes --package "$pkg" -c "renovate-config-validator $opts $files"
-          exit 0
+        # Inputs which consist of only whitespaces are treated as empty.
+        repo_files=""
+        if [ -n "${CONFIG_FILE_PATH//[[:space:]]/}" ]; then
+          repo_files=$(echo "$CONFIG_FILE_PATH" | tr '\n' ' ')
+        else
+          for file in .github/renovate.json .github/renovate.jsonc .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.jsonc .gitlab/renovate.json5 .renovaterc.json .renovaterc.jsonc .renovaterc.json5 renovate.json renovate.jsonc renovate.json5 .renovaterc; do
+            if [ -f "$file" ]; then
+              repo_files="$repo_files $file"
+            fi
+          done
+          if [ -n "$repo_files" ]; then
+            version=$(npx --yes --package "$pkg" -c "$version_cmd")
+            echo "===> running renovate $version"
+          fi
         fi
 
-        files=""
-        for file in .github/renovate.json .github/renovate.jsonc .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.jsonc .gitlab/renovate.json5 .renovaterc.json .renovaterc.jsonc .renovaterc.json5 renovate.json renovate.jsonc renovate.json5 .renovaterc; do
-          if [ -f "$file" ]; then
-            files="$files $file"
-          fi
-        done
-        if [ -z "$files" ]; then
+        global_files=""
+        if [ -n "${GLOBAL_CONFIG_FILE_PATH//[[:space:]]/}" ]; then
+          global_files=$(echo "$GLOBAL_CONFIG_FILE_PATH" | tr '\n' ' ')
+        fi
+
+        if [ -z "$repo_files" ] && [ -z "$global_files" ]; then
           echo "===> No configuration file is found" >&2
           exit 0
         fi
 
-        version=$(npx --yes --package "$pkg" -c "$version_cmd")
-        echo "===> running renovate $version"
-        echo "===> npx --yes --package \"$pkg\" -c \"renovate-config-validator $opts $files\"" >&2
-        npx --yes --package "$pkg" -c "renovate-config-validator $opts $files"
+        failed=0
+        if [ -n "$repo_files" ]; then
+          # Validate files as repository configuration.
+          echo "===> npx --yes --package \"$pkg\" -c \"renovate-config-validator $opts --no-global $repo_files\"" >&2
+          npx --yes --package "$pkg" -c "renovate-config-validator $opts --no-global $repo_files" || failed=1
+        fi
+        if [ -n "$global_files" ]; then
+          # Validate files as global self-hosted configuration.
+          # This runs even if the validation of repository configuration fails, so that all errors are reported at once.
+          echo "===> npx --yes --package \"$pkg\" -c \"renovate-config-validator $opts $global_files\"" >&2
+          npx --yes --package "$pkg" -c "renovate-config-validator $opts $global_files" || failed=1
+        fi
+        exit "$failed"
       shell: bash
       env:
         VALIDATOR_VERSION: ${{inputs.validator_version}}
         CONFIG_FILE_PATH: ${{inputs.config_file_path}}
         STRICT: ${{inputs.strict}}
-        GLOBAL: ${{inputs.global}}
+        GLOBAL_CONFIG_FILE_PATH: ${{inputs.global_config_file_path}}
