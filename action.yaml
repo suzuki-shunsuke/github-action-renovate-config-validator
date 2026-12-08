@@ -106,10 +106,6 @@ runs:
               repo_files="$repo_files $file"
             fi
           done
-          if [ -n "$repo_files" ]; then
-            version=$(npx --yes --package "$pkg" -c "$version_cmd")
-            echo "===> running renovate $version"
-          fi
         fi
 
         global_files=""
@@ -121,6 +117,9 @@ runs:
           echo "===> No configuration file is found" >&2
           exit 0
         fi
+
+        version=$(npx --yes --package "$pkg" -c "$version_cmd")
+        echo "===> running renovate $version" >&2
 
         failed=0
         if [ -n "$repo_files" ]; then
