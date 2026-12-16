@@ -71,7 +71,7 @@ By default, the following files are validated.
 * renovate.json5
 * .renovaterc
 
-If you want to validate multiple files, you can pass multile lines.
+If you want to validate multiple files, you can pass multiple lines.
 Leading spaces on each line are removed.
 
 ```yaml
